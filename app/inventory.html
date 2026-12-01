@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Swag Labs - Products</title>
+  <script>
+    if (!sessionStorage.getItem("logged_in")) {
+      location.replace("index.html?error=auth");
+    }
+  </script>
+</head>
+<body style="font-family: sans-serif; padding: 40px;">
+  <div class="title" style="font-size:20px; font-weight:bold;">Products</div>
+  <div class="inventory_item">Sauce Labs Backpack</div>
+  <div class="inventory_item">Sauce Labs Bike Light</div>
+</body>
+</html>

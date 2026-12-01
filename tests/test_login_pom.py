@@ -13,7 +13,7 @@ def login_page(page: Page):
 # TC-LOGIN-001
 def test_successful_login(login_page: LoginPage, page: Page):
     login_page.login("standard_user", "secret_sauce")
-    expect(page).to_have_url(f"{LoginPage.URL}/#/inventory")
+    expect(page).to_have_url(f"{LoginPage.URL}/inventory.html")
     expect(login_page.products_title).to_have_text("Products")
 
 
@@ -45,3 +45,9 @@ def test_locked_out_user(login_page: LoginPage):
 def test_invalid_credentials(login_page: LoginPage, username, password):
     login_page.login(username, password)
     expect(login_page.error_message).to_contain_text("Username and password do not match")
+
+
+# TC-LOGIN-012
+def test_direct_access_without_login(login_page: LoginPage):
+    login_page.open_inventory_directly()
+    expect(login_page.error_message).to_contain_text("when you are logged in")

@@ -1,12 +1,11 @@
 from playwright.sync_api import Page
-
+import os
 
 class LoginPage:
-    URL = "http://localhost:8000"
-
+    URL = os.getenv("BASE_URL", "https://www.saucedemo.com")
     def __init__(self, page: Page):
         self.page = page
-        # selectorها فقط اینجا تعریف می‌شن
+        # selectorها فقط اینجا تعریف می‌شوند
         self.username_input = page.locator("#user-name")
         self.password_input = page.locator("#password")
         self.login_button = page.locator("#login-button")
@@ -15,6 +14,9 @@ class LoginPage:
 
     def open(self):
         self.page.goto(self.URL, wait_until="domcontentloaded")
+
+    def open_inventory_directly(self):
+        self.page.goto(f"{self.URL}/inventory.html", wait_until="domcontentloaded")
 
     def login(self, username: str, password: str):
         self.username_input.fill(username)
