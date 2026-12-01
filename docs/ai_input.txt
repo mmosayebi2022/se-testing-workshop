@@ -1,0 +1,221 @@
+## Requirement (user story)
+# User Story: Login
+
+As a registered customer,
+I want to log in with my username and password,
+so that I can see the product list and shop.
+
+## Acceptance Criteria
+1. Entering a valid username and password and clicking Login opens the products page.
+2. Entering a valid username with a wrong password shows an error message and stays on the login page.
+3. Leaving the username empty shows the error "Username is required".
+4. Leaving the password empty shows the error "Password is required".
+5. A locked-out user cannot log in and sees an error message that the user has been locked out.
+
+## کد Page Object
+from playwright.sync_api import Page
+import os
+
+class LoginPage:
+    URL = os.getenv("BASE_URL", "https://www.saucedemo.com")
+    def __init__(self, page: Page):
+        self.page = page
+        # selectorها فقط اینجا تعریف می‌شوند
+        self.username_input = page.locator("#user-name")
+        self.password_input = page.locator("#password")
+        self.login_button = page.locator("#login-button")
+        self.error_message = page.locator("[data-test='error']")
+        self.products_title = page.locator(".title")
+
+    def open(self):
+        self.page.goto(self.URL, wait_until="domcontentloaded")
+
+    def open_inventory_directly(self):
+        self.page.goto(f"{self.URL}/inventory.html", wait_until="domcontentloaded")
+
+    def login(self, username: str, password: str):
+        self.username_input.fill(username)
+        self.password_input.fill(password)
+        self.login_button.click()
+
+## کد تست
+import pytest
+from playwright.sync_api import Page, expect
+from pages.login_page import LoginPage
+
+
+@pytest.fixture
+def login_page(page: Page):
+    lp = LoginPage(page)
+    lp.open()
+    return lp
+
+
+# TC-LOGIN-001
+def test_successful_login(login_page: LoginPage, page: Page):
+    login_page.login("standard_user", "secret_sauce")
+    expect(page).to_have_url(f"{LoginPage.URL}/inventory.html")
+    expect(login_page.products_title).to_have_text("Products")
+
+
+# TC-LOGIN-003
+def test_empty_username(login_page: LoginPage):
+    login_page.login("", "secret_sauce")
+    expect(login_page.error_message).to_contain_text("Username is required")
+
+
+# TC-LOGIN-004
+def test_empty_password(login_page: LoginPage):
+    login_page.login("standard_user", "")
+    expect(login_page.error_message).to_contain_text("Password is required")
+
+
+# TC-LOGIN-005
+def test_locked_out_user(login_page: LoginPage):
+    login_page.login("locked_out_user", "secret_sauce")
+    expect(login_page.error_message).to_contain_text("locked out")
+
+
+# TC-LOGIN-002, 008, 009, 011
+@pytest.mark.parametrize("username, password", [
+    ("standard_user", "wrong_pass"),
+    ("STANDARD_USER", "secret_sauce"),
+    ("standard_user", "SECRET_SAUCE"),
+    ("unknown_user", "secret_sauce"),
+])
+def test_invalid_credentials(login_page: LoginPage, username, password):
+    login_page.login(username, password)
+    expect(login_page.error_message).to_contain_text("Username and password do not match")
+
+
+# TC-LOGIN-012
+def test_direct_access_without_login(login_page: LoginPage):
+    login_page.open_inventory_directly()
+    expect(login_page.error_message).to_contain_text("when you are logged in")
+
+## کد اپ
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Swag Labs</title>
+  <style>
+    body { font-family: sans-serif; background: #f4f4f4; display: flex; justify-content: center; padding-top: 60px; }
+    .box { background: white; padding: 30px; width: 300px; border-radius: 6px; }
+    input { width: 100%; padding: 8px; margin: 6px 0; box-sizing: border-box; }
+    button { width: 100%; padding: 10px; background: #3ddc91; border: 0; cursor: pointer; }
+    .error { background: #e2231a; color: white; padding: 8px; margin-top: 10px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h2>Swag Labs</h2>
+    <input id="user-name" placeholder="Username" data-test="username">
+    <input id="password" type="password" placeholder="Password" data-test="password">
+    <button id="login-button">Login</button>
+    <div class="error" data-test="error"></div>
+  </div>
+
+  <script>
+    const VALID_USERS = ["standard_user", "problem_user"];
+    const PASSWORD = "secret_sauce";
+
+    function showError(msg) {
+      const e = document.querySelector("[data-test='error']");
+      e.textContent = "Epic sadface: " + msg;
+      e.style.display = "block";
+    }
+
+    // اگر کاربر مستقیم به inventory.html رفته بود و لاگین نبود
+    if (location.search.includes("error=auth")) {
+      showError("You can only access '/inventory.html' when you are logged in.");
+    }
+
+    document.getElementById("login-button").addEventListener("click", () => {
+      const user = document.getElementById("user-name").value;
+      const pass = document.getElementById("password").value;
+
+      if (user === "") return showError("Username is required");
+      if (pass === "") return showError("Password required");
+      if (VALID_USERS.includes(user) && pass === PASSWORD) {
+        sessionStorage.setItem("logged_in", "1");
+        location.href = "inventory.html";
+        return;
+      }
+      showError("Username and password do not match any user in this service");
+    });
+  </script>
+</body>
+</html>
+
+## گزارش failure
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0 -- /home/msy/se-testing-workshop/venv/bin/python3
+cachedir: .pytest_cache
+rootdir: /home/msy/se-testing-workshop
+plugins: playwright-0.10.0
+collecting ... collected 9 items
+
+tests/test_login_pom.py::test_successful_login[chromium] PASSED          [ 11%]
+tests/test_login_pom.py::test_empty_username[chromium] PASSED            [ 22%]
+tests/test_login_pom.py::test_empty_password[chromium] FAILED            [ 33%]
+tests/test_login_pom.py::test_locked_out_user[chromium] FAILED           [ 44%]
+tests/test_login_pom.py::test_invalid_credentials[chromium-standard_user-wrong_pass] PASSED [ 55%]
+tests/test_login_pom.py::test_invalid_credentials[chromium-STANDARD_USER-secret_sauce] PASSED [ 66%]
+tests/test_login_pom.py::test_invalid_credentials[chromium-standard_user-SECRET_SAUCE] PASSED [ 77%]
+tests/test_login_pom.py::test_invalid_credentials[chromium-unknown_user-secret_sauce] PASSED [ 88%]
+tests/test_login_pom.py::test_direct_access_without_login[chromium] PASSED [100%]
+
+=================================== FAILURES ===================================
+________________________ test_empty_password[chromium] _________________________
+
+login_page = <pages.login_page.LoginPage object at 0x7bad3081b2b0>
+
+    def test_empty_password(login_page: LoginPage):
+        login_page.login("standard_user", "")
+>       expect(login_page.error_message).to_contain_text("Password is required")
+E       AssertionError: Locator expected to contain text 'Password is required'
+E       Actual value: Epic sadface: Password required 
+E       Call log:
+E         - Expect "to_contain_text" locator("[data-test='error']") with timeout 5000ms
+E         - waiting for locator("[data-test='error']")
+E           14 × locator resolved to <div class="error" data-test="error">Epic sadface: Password required</div>
+E              - unexpected value "Epic sadface: Password required"
+E       
+E       Aria snapshot:
+E       - text: "Epic sadface: Password required"
+
+tests/test_login_pom.py:29: AssertionError
+________________________ test_locked_out_user[chromium] ________________________
+
+login_page = <pages.login_page.LoginPage object at 0x7bad3086dc90>
+
+    def test_locked_out_user(login_page: LoginPage):
+        login_page.login("locked_out_user", "secret_sauce")
+>       expect(login_page.error_message).to_contain_text("locked out")
+E       AssertionError: Locator expected to contain text 'locked out'
+E       Actual value: Epic sadface: Username and password do not match any user in this service 
+E       Call log:
+E         - Expect "to_contain_text" locator("[data-test='error']") with timeout 5000ms
+E         - waiting for locator("[data-test='error']")
+E           14 × locator resolved to <div class="error" data-test="error">Epic sadface: Username and password do not match …</div>
+E              - unexpected value "Epic sadface: Username and password do not match any user in this service"
+E       
+E       Aria snapshot:
+E       - text: "Epic sadface: Username and password do not match any user in this service"
+
+tests/test_login_pom.py:35: AssertionError
+=============================== warnings summary ===============================
+tests/test_login_pom.py::test_successful_login[chromium]
+  /home/msy/se-testing-workshop/venv/lib/python3.10/site-packages/_pytest/fixtures.py:1392: PytestRemovedIn10Warning: Session-scoped fixtures defined as instance methods are deprecated.
+  Instance attributes set in the 'base_url' fixture will NOT be visible to test methods,
+  as each test gets a new instance while the fixture runs only once per class.
+  Use a @classmethod decorator below @pytest.fixture and set attributes on cls instead.
+  See https://docs.pytest.org/en/stable/deprecations.html#class-scoped-fixture-as-instance-method
+    fixturefunc = resolve_fixture_function(fixturedef, request)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_login_pom.py::test_empty_password[chromium] - AssertionErro...
+FAILED tests/test_login_pom.py::test_locked_out_user[chromium] - AssertionErr...
+=================== 2 failed, 7 passed, 1 warning in 12.97s ====================
